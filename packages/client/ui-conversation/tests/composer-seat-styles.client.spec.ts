@@ -50,10 +50,16 @@ describe('docked composer seat styles', () => {
     }
     expect(base).not.toContain('--dsh-conversation-viewport-height: initial')
     // The seat stops its own height; the draft reads only the inherited viewport height.
-    for (const file of ['InputBar.module.css', 'TodoPanel.module.css', 'ContextMeter.module.css', 'ConversationRoot.module.css']) {
+    for (const file of ['InputBar.module.css', 'TodoPanel.module.css', 'ContextMeter.module.css']) {
       const readers = [...readStyles(`../src/client/skeleton/${file}`).matchAll(/var\(--dsh-composer-height/g)]
       expect(readers, file).toEqual([])
     }
+    // The scrollport carries the published height itself and reserves it on touch, where the seat leaves the flow.
+    const readers = [...conversationCss.matchAll(/([^{}]*)\{[^{}]*var\(--dsh-composer-height/g)]
+      .map(([, selector]) => selector?.trim())
+    expect(readers).toEqual([".body[data-content-phase='active'] :where(:scope, *) .scrollBody"])
+    // This selector outranks the View's `data-conversation-overscroll='none'` mark, so touch keeps its bounce.
+    expect(conversationCss).toMatch(/:where\(:scope, \*\) \.scrollBody \{\s*overscroll-behavior-y: auto;/)
     expect([...inputBarCss.matchAll(/var\(--dsh-conversation-viewport-height/g)]).not.toHaveLength(0)
   })
 
