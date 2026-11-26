@@ -32,6 +32,8 @@ const COOKIE_PAYLOAD_VERSION = 1
 const STORED_SECRET_VERSION = 1
 const BASE64URL_PATTERN = /^[A-Za-z0-9_-]*$/
 const PROCESS_LAUNCH_TOKENS = new WeakMap<object, string>()
+/** The generated launch-token spelling, which the anonymous login page also requires. */
+const LAUNCH_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/u
 
 interface StoredSecretPayload {
   readonly version: typeof STORED_SECRET_VERSION
@@ -76,6 +78,21 @@ function processLaunchToken(owner: object): string {
   const created = encodeBase64Url(randomBytes(SECRET_BYTES))
   PROCESS_LAUNCH_TOKENS.set(owner, created)
   return created
+}
+
+/**
+ * Deployment override: a non-empty `DSH_LAUNCH_TOKEN` pins the launch token so the printed login
+ * URL survives restarts; unset or empty keeps the per-process random token.
+ * @returns the pinned token, or undefined when the variable is unset or empty.
+ * @throws Error when the value is not 43 base64url characters, the spelling of 32 random bytes.
+ */
+function pinnedLaunchToken(): string | undefined {
+  const pinned = process.env.DSH_LAUNCH_TOKEN
+  if (pinned === undefined || pinned === '') return undefined
+  if (!LAUNCH_TOKEN_PATTERN.test(pinned)) {
+    throw new Error('host-authentication-token: DSH_LAUNCH_TOKEN must be 43 base64url characters; generate one with `openssl rand -base64 32 | tr "+/" "-_" | tr -d "="`')
+  }
+  return pinned
 }
 
 function header(
@@ -267,7 +284,7 @@ export class BrowserAuth {
     private readonly secret: Buffer,
     maxAgeDays: number,
   ) {
-    this.launchToken = processLaunchToken(processOwner)
+    this.launchToken = pinnedLaunchToken() ?? processLaunchToken(processOwner)
     this.maxAgeMilliseconds = maxAgeDays * DAY_MILLISECONDS
     if (!Number.isSafeInteger(this.maxAgeMilliseconds)
       || !Number.isSafeInteger(Date.now() + this.maxAgeMilliseconds)) {

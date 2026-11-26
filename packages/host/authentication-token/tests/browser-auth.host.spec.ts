@@ -112,6 +112,7 @@ function expired(pair: string, secure = false): string {
 
 afterEach(() => {
   vi.useRealTimers()
+  vi.unstubAllEnvs()
 })
 
 describe('API credentials', () => {
@@ -178,6 +179,36 @@ describe('API credentials', () => {
     expect(shorter.authenticateApi(request('/', authority, { cookie }))).toBeUndefined()
     vi.setSystemTime(payload.expiresAt)
     expect(auth.authenticateApi(request('/', authority, { cookie }))).toBeUndefined()
+  })
+})
+
+describe('DSH_LAUNCH_TOKEN', () => {
+  const pinned = Buffer.alloc(32, 7).toString('base64url')
+
+  it('pins the launch token across restarts', async () => {
+    vi.stubEnv('DSH_LAUNCH_TOKEN', pinned)
+    const store = new RecordCredentials()
+    const first = await createAuth(store)
+    const restarted = await createAuth(store)
+
+    expect(new URL(first.authenticatedUrl('http://127.0.0.1:3080')).searchParams.get('token')).toBe(pinned)
+    expect(restarted.authenticatedUrl('http://127.0.0.1:3080')).toBe(first.authenticatedUrl('http://127.0.0.1:3080'))
+    expect(exchange(restarted).state.status).toBe(303)
+  })
+
+  it('keeps the random per-process token when the variable is empty', async () => {
+    vi.stubEnv('DSH_LAUNCH_TOKEN', '')
+    const store = new RecordCredentials()
+    const token = new URL((await createAuth(store)).authenticatedUrl('http://127.0.0.1:3080')).searchParams.get('token')
+
+    expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/u)
+    expect(new URL((await createAuth(store)).authenticatedUrl('http://127.0.0.1:3080')).searchParams.get('token')).not.toBe(token)
+  })
+
+  it('fails activation on a token the login page cannot accept', async () => {
+    vi.stubEnv('DSH_LAUNCH_TOKEN', 'ab'.repeat(32))
+
+    await expect(createAuth(new RecordCredentials())).rejects.toThrow('DSH_LAUNCH_TOKEN must be 43 base64url characters')
   })
 })
 
