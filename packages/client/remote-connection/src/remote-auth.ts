@@ -247,7 +247,7 @@ export class RemoteBrowserAuth {
     const signed = `v${payload.version}.${body}`
     const signature = encode(createHmac('sha256', this.secret).update(signed).digest())
     const value = `${signed}.${signature}`
-    const cookie = `${cookieName(payload.authority)}=${value}; Max-Age=${String(this.lifetimeMs / 1000)}; Path=/; Expires=${new Date(payload.expiresAt).toUTCString()}; HttpOnly; SameSite=Strict`
+    const cookie = `${cookieName(payload.authority)}=${value}; Max-Age=${String(this.lifetimeMs / 1000)}; Path=/; Expires=${new Date(payload.expiresAt).toUTCString()}; HttpOnly; SameSite=Lax`
     return secure ? `${cookie}; Secure` : cookie
   }
 
