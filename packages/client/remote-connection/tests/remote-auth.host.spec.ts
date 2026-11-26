@@ -86,7 +86,7 @@ describe('Remote browser credentials', () => {
     const first = await RemoteBrowserAuth.create(store, 30)
     const { pair, setCookie } = issue(first)
     expect(setCookie).toContain('; Max-Age=2592000; Path=/; Expires=')
-    expect(setCookie).toMatch(/; HttpOnly; SameSite=Strict$/u)
+    expect(setCookie).toMatch(/; HttpOnly; SameSite=Lax$/u)
     expect(pair).toMatch(/^dsh-remote-[A-Za-z0-9_-]+=v1\./u)
     expect(store.record).toMatchObject({ kind: 'grant', payload: { version: 1 } })
     const saved = structuredClone(store.record)

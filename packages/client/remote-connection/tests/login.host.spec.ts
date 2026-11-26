@@ -117,7 +117,7 @@ it('issues a prefix-preserving one-use invitation and a Remote-owned browser coo
   expect(service.status(ticket.id).ticket).toBe('pending')
   const result = await exchange(route, credential(ticket))
   expect(result.status).toBe(204)
-  expect(result.headers['set-cookie']).toContain('HttpOnly; SameSite=Strict; Secure')
+  expect(result.headers['set-cookie']).toContain('HttpOnly; SameSite=Lax; Secure')
   expect(result.headers['set-cookie']).toContain('Max-Age=2592000')
   const cookie = result.headers['set-cookie']!.split(';', 1)[0]!
   const admitted = ctx.connection.admit({ headers: { host: 'login.example', cookie } })
@@ -384,7 +384,7 @@ it('signs in over HTTP with a non-Secure Remote cookie and rejects replay', asyn
   const headers = { host: 'login.example:80', origin: 'http://login.example' }
   const result = await exchange(route, credential(ticket), headers)
   expect(result.status).toBe(204)
-  expect(result.headers['set-cookie']).toContain('HttpOnly; SameSite=Strict')
+  expect(result.headers['set-cookie']).toContain('HttpOnly; SameSite=Lax')
   expect(result.headers['set-cookie']).not.toContain('; Secure')
   const cookie = result.headers['set-cookie']!.split(';', 1)[0]!
   const admitted = ctx.connection.admit({ headers: { ...headers, cookie } })

@@ -140,7 +140,7 @@ it('answers a sign-in that carries 17 other ports\' Cookies by expiring the earl
   expect(exchanged.status).toBe(303)
   const [minted, ...expired] = exchanged.headers.getSetCookie()
   expect(expired).toEqual([
-    `${others[0]!.name}=; Max-Age=0; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Strict`,
+    `${others[0]!.name}=; Max-Age=0; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax`,
   ])
   const headers = { host: new URL(origin).host, cookie: minted?.split(';', 1)[0] }
   if ('rejection' in ctx.connection.authentication.authenticate({ headers })) throw new Error('minted Cookie was rejected')
