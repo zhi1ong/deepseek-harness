@@ -240,6 +240,34 @@ it('keeps source refusals outside the root page and invitation exchange', async 
   expect(exchanged.status).toBe(204)
 })
 
+it('opens the root page from a cross-site navigation with the existing login', async () => {
+  const { send, redeem, renderedPeers } = await mounted()
+  // Android launches an installed web app or home-screen shortcut with these headers.
+  const launch = { 'sec-fetch-site': 'cross-site', 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document' }
+  const anonymous = await send('/', 'GET', launch)
+  expect(anonymous.status).toBe(401)
+  expect(anonymous.body).toContain('<html')
+  expect(anonymous.body).not.toContain('PRIVATE_APPLICATION')
+  expect(renderedPeers).toHaveLength(0)
+
+  const session = cookie(await redeem())
+  const page = await send('/', 'GET', { ...launch, cookie: session })
+  expect(page.status).toBe(200)
+  expect(page.body).toContain('PRIVATE_APPLICATION')
+  const rendered = renderedPeers.length
+  for (const [path, method, headers] of [
+    ['/', 'GET', { ...launch, 'sec-fetch-dest': 'iframe' }],
+    ['/', 'POST', launch],
+    ['/?login=qr', 'GET', launch],
+    ['/index.html', 'GET', launch],
+  ] as const) {
+    const refused = await send(path, method, { ...headers, cookie: session })
+    expect(refused.status).toBe(403)
+    expect(refused.body).not.toContain('PRIVATE_APPLICATION')
+  }
+  expect(renderedPeers).toHaveLength(rendered)
+})
+
 it('keeps Token entries and source refusals within their WebServer isolation', async () => {
   const { ctx, authority, publicUrl, service, send } = await mounted()
   const isolated = ctx.isolate('webServer')

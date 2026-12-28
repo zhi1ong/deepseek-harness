@@ -124,6 +124,30 @@ describe('isTrustedApiRequest', () => {
     expect(isTrustedApiRequest(request({ host: '127.0.0.1:3080', origin: 'null' }), [])).toBe(false)
   })
 
+  it('admits a cross-site navigation only as a top-level GET of the root page without a query', () => {
+    const headers = {
+      host: 'harness.internal', 'sec-fetch-site': 'cross-site', 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document',
+    }
+    const trusts = (
+      overrides: { method?: string | undefined; url?: string | undefined; headers?: Record<string, string | undefined> },
+    ): boolean => isTrustedApiRequest({ method: 'GET', url: '/', ...overrides, headers: { ...headers, ...overrides.headers } }, ['harness.internal'])
+    // Node carriers supply an origin-form target; Fetch carriers supply an absolute URL.
+    expect(trusts({})).toBe(true)
+    expect(trusts({ url: 'http://harness.internal/' })).toBe(true)
+    for (const url of ['/api/settings/describe', '/index.html', '/?token=secret', '/?login=qr', '//', undefined]) {
+      expect(trusts({ url })).toBe(false)
+    }
+    for (const method of ['POST', 'HEAD', undefined]) expect(trusts({ method })).toBe(false)
+    for (const mode of ['cors', 'no-cors', 'websocket', undefined]) {
+      expect(trusts({ headers: { 'sec-fetch-mode': mode } })).toBe(false)
+    }
+    for (const dest of ['iframe', 'empty', undefined]) expect(trusts({ headers: { 'sec-fetch-dest': dest } })).toBe(false)
+    // The Host and Origin fences still apply.
+    expect(trusts({ headers: { host: 'evil.example' } })).toBe(false)
+    expect(trusts({ headers: { origin: 'https://evil.example' } })).toBe(false)
+    expect(trusts({ headers: { origin: 'null' } })).toBe(false)
+  })
+
   it('accepts a same-origin browser request, with or without an Origin header', () => {
     expect(isTrustedApiRequest(request({
       host: 'localhost:3080',

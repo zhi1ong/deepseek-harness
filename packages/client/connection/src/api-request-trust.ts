@@ -120,11 +120,12 @@ function isBindAddressAuthority(hostUrl: URL, bindHost: string | undefined): boo
 
 /**
  * Decide whether one request satisfies the deployment's source policy.
- * @param request - Node HTTP or Fetch request facts (headers).
+ * @param request - Node HTTP or Fetch request facts; the root-page navigation exception also reads method and URL.
  * @param trustedHosts - non-loopback authorities this deployment serves: exact `host:port`, or port-less `host` matching any port.
  * @param bindHost - the listener's own bind IP literal, accepted on any port independently of `trustedHosts`.
  * @param protocol - listener protocol for default Host ports; HTTP when no Web carrier is mounted.
- * @returns true when the Host is ours (loopback, the bind address, or trusted) and any attached browser markers are same-origin.
+ * @returns true when the Host is ours (loopback, the bind address, or trusted) and any attached browser markers
+ * are same-origin or label a top-level navigation to the root page.
  */
 export function isTrustedApiRequest(
   request: ConnectionTrustRequest,
@@ -148,8 +149,9 @@ export function isTrustedApiRequest(
     : trustedAuthorityMatch(hostUrl, trustedHosts, protocol)
   if (hostMatch === undefined) return false
   // Cross-site fence: modern browsers label the initiator relationship on
-  // every fetch; an explicit cross-site marker is refused regardless of Origin.
-  if (header(request.headers, 'sec-fetch-site') === 'cross-site') return false
+  // every fetch; an explicit cross-site marker is refused regardless of Origin,
+  // except on the navigation that opens the root page.
+  if (header(request.headers, 'sec-fetch-site') === 'cross-site' && !isRootPageNavigation(request)) return false
   // Origin fence: when a browser attaches an Origin it must be exactly this
   // authority (compared through the same normalization as the Host) or an
   // explicit-port `trustedHosts` entry. A proxied Host lacks the port, so
@@ -159,6 +161,21 @@ export function isTrustedApiRequest(
   const origin = header(request.headers, 'origin')
   if (origin === undefined) return true
   return (hostMatch === 'direct' && isSameAuthorityOrigin(origin, host)) || isDeclaredOrigin(origin, trustedHosts)
+}
+
+/**
+ * Whether the request opens the root page as a top-level document: `GET /`
+ * without a query. Android launches an installed web app or home-screen
+ * shortcut, and opens links from other apps, as cross-site navigations. The
+ * initiating site cannot read the response, and frames, subresources, and form
+ * POSTs never match. Requests without a carrier method and URL never match.
+ */
+function isRootPageNavigation(request: ConnectionTrustRequest): boolean {
+  if (request.method !== 'GET' || request.url === undefined) return false
+  if (header(request.headers, 'sec-fetch-mode') !== 'navigate') return false
+  if (header(request.headers, 'sec-fetch-dest') !== 'document') return false
+  const url = URL.parse(request.url, 'http://dsh.invalid')
+  return url !== null && url.pathname === '/' && url.search === ''
 }
 
 /**
